@@ -37,6 +37,10 @@ export function validEmail(value) {
   return typeof value === 'string' && value.length <= 254 && /^[^\s<>"'@]+@[^\s<>"'@]+\.[^\s<>"'@]+$/.test(value);
 }
 
+export function validCustomerEmail(value) {
+  return validEmail(value) && !['accounting@overnightprintingseattle.com', 'contact@overnightprintingseattle.com'].includes(value.toLowerCase());
+}
+
 export function validExpiry(value, now = new Date()) {
   if (typeof value !== 'string' || !/^(0[1-9]|1[0-2])\d{2}$/.test(value)) return false;
   return new Date(2000 + Number(value.slice(2)), Number(value.slice(0, 2)), 1) > new Date(now.getFullYear(), now.getMonth(), 1);
@@ -57,7 +61,7 @@ export function invoiceFields(value) {
     warnings.push('Review the invoice number.');
   }
   if (!fields.customer_name) warnings.push('Enter the customer name.');
-  if (!validEmail(fields.customer_email)) {
+  if (!validCustomerEmail(fields.customer_email)) {
     fields.customer_email = '';
     warnings.push('Enter a valid customer email.');
   }

@@ -127,3 +127,7 @@ Order: T021 → T022/T023 → T024/T025 → T026 → T027. Implementation remain
 - [x] T062 [US21] Extend shared send boundary in `server/api.js`, `specs/003-staff-dashboard/contracts/staff-dashboard.md`, `scripts/preview.mjs`, and `tests/portal.test.js` with validated optional contact fields and existing-URL sends.
 - [x] T063 [US21] Add inline recipient composer and guarded recovery in `src/pages/Dashboard.jsx` and `src/index.css`; verify browser flows in `scripts/verify-invoice-email.mjs`.
 - [x] T064 [US21] Run required checks, document README/quickstart, apply safe production migration and deploy; show synthetic desktop/mobile proof.
+
+## US22 Customer recipient guard
+- [x] T065 Add shared recipient validation, extraction and staff/API/preview guards without changing automatic receipts or historical records.
+- [x] T066 Add focused parser/API no-side-effect regressions and verify existing receipt/optional-contact flows; run test/lint/build/Pages compilation and update quickstart.

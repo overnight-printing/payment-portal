@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { apiRequest, postJson } from '../lib/api';
 import { historyRange, paginationPages } from '../lib/history';
-import { dashboardQuery, validDashboard, validStaffDetail, validEmail, UUID, moneyCents } from '../../shared/validation';
+import { dashboardQuery, validDashboard, validStaffDetail, validCustomerEmail, UUID, moneyCents } from '../../shared/validation';
 
 const paymentLabels = { all: 'All', unpaid: 'Unpaid', paid: 'Paid', attention: 'Needs attention', processing: 'Processing', review: 'Needs review', expired: 'Expired', cancelled: 'Cancelled' };
 const emailLabels = { accepted: 'Accepted', delivered: 'Delivered', bounced: 'Bounced', failed: 'Failed', delayed: 'Delayed', suppressed: 'Suppressed', complained: 'Spam complaint', not_requested: 'Not emailed', unknown: 'Unknown', pending: 'Unconfirmed' };
@@ -108,7 +108,7 @@ function InvoiceDetails({ id, onClose, onOpen, onChanged, onSessionExpired }) {
   const url = `${window.location.origin}${paymentPath(id)}`;
   const reasons = link?.attention_reasons || [];
   const eligible = link?.payment_status === 'unpaid' && link.email_status !== 'pending';
-  const receiptEligible = link?.payment_status === 'paid' && link.receipt_status !== 'pending' && validEmail(link.customer_email);
+  const receiptEligible = link?.payment_status === 'paid' && link.receipt_status !== 'pending' && validCustomerEmail(link.customer_email);
   return <dialog ref={dialog} className="invoice-detail-dialog" aria-labelledby="invoice-detail-title" onPointerDown={(event) => { backdropStart.current = outsidePanel(event); if (backdropStart.current) event.preventDefault(); }} onPointerUp={(event) => { if (backdropStart.current && outsidePanel(event)) close(); backdropStart.current = false; }} onPointerCancel={() => { backdropStart.current = false; }} onCancel={(event) => { event.preventDefault(); close(); }}>
     <header className="invoice-detail-header"><div><span>Invoice details</span><h2 id="invoice-detail-title" tabIndex={-1}>{link ? `#${link.order_number}` : 'Invoice'}</h2></div><button type="button" className="icon-button" aria-label="Close invoice details" disabled={busy} onClick={close}><Icon name="x" /></button></header>
     <div className="invoice-detail-content">
@@ -126,7 +126,7 @@ function InvoiceDetails({ id, onClose, onOpen, onChanged, onSessionExpired }) {
           {emailDraft ? <form aria-label="Email payment link" noValidate onSubmit={(event) => {
             event.preventDefault();
             event.currentTarget.elements.recipientName.setCustomValidity(emailDraft.customer_name.trim() ? '' : 'Enter a name.');
-            event.currentTarget.elements.recipientEmail.setCustomValidity(validEmail(emailDraft.customer_email.trim()) ? '' : 'Enter a valid email address.');
+            event.currentTarget.elements.recipientEmail.setCustomValidity(validCustomerEmail(emailDraft.customer_email.trim()) ? '' : 'Enter the customer’s email, not a staff address.');
             if (event.currentTarget.reportValidity()) void action('/send-link-email', { customer_name: emailDraft.customer_name.trim(), customer_email: emailDraft.customer_email.trim() });
           }}>
             <div className="form-group"><label htmlFor="invoice-recipient-name">Name</label><input ref={emailName} id="invoice-recipient-name" name="recipientName" required maxLength={400} autoComplete="name" value={emailDraft.customer_name} disabled={busy || emailLocked} onChange={(event) => { event.target.setCustomValidity(''); setEmailDraft({ ...emailDraft, customer_name: event.target.value }); }} /></div>
@@ -138,7 +138,7 @@ function InvoiceDetails({ id, onClose, onOpen, onChanged, onSessionExpired }) {
         {receiptEligible && <div className="invoice-email-action"><button type="button" className="btn btn-primary btn-full" disabled={busy} onClick={() => { void action('/send-receipt-email'); }}>{busy ? 'Working…' : ['unknown', 'not_requested'].includes(link.receipt_status || 'unknown') ? 'Send receipt' : 'Resend receipt'}</button></div>}
         {['unpaid', 'expired'].includes(link.payment_status) && <div className="invoice-manage-actions">{link.payment_status === 'expired' && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirm('replace')}>Replace expired link</button>}<button type="button" className="text-button danger-text" disabled={busy} onClick={() => setConfirm('cancel')}>Cancel payment link</button></div>}
         {confirm && <div className="invoice-action-confirm" role="group" aria-label={confirm === 'cancel' ? 'Confirm cancellation' : 'Confirm replacement'}><p>{confirm === 'cancel' ? 'Cancel this link? Customers will no longer be able to pay through it.' : `Create a new link for ${dollars(moneyCents(link.amount))}? The old link will be disabled. No email will be sent yet.`}</p><div><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirm('')}>Keep current link</button><button type="button" className="btn btn-primary" disabled={busy} onClick={() => { void action(confirm === 'cancel' ? '/cancel-link' : '/replace-link'); }}>{busy ? 'Working…' : confirm === 'cancel' ? 'Confirm cancellation' : 'Create replacement'}</button></div></div>}
-        {!eligible && !validEmail(link.customer_email) && <p className="detail-message">No valid customer email is recorded.</p>}
+        {!eligible && !validCustomerEmail(link.customer_email) && <p className="detail-message">No valid customer email is recorded.</p>}
         <section className="invoice-email-history"><div><h3>Email history</h3><button type="button" className="text-button" disabled={busy || loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button></div>{detail.emails.length ? <ol>{detail.emails.map((email) => <li key={email.request_id}><span className={`history-dot email-${email.delivery_status || email.state}`} /><div><strong>{kindLabels[email.kind || 'payment_link']} · {emailLabels[email.delivery_status || email.state]}</strong><time dateTime={email.created_at}>Attempted {displayDate(email.created_at)}</time>{email.kind !== 'staff_receipt' && (email.can_check || email.state === 'pending') && <button type="button" className="text-button" disabled={busy} onClick={() => { void action('/check-email-status', { email_request_id: email.request_id }); }}>Check email status</button>}</div></li>)}</ol> : <p>No recorded email attempts. Older send history may be unknown.</p>}<small>Delivered means accepted by the recipient’s mail server.</small></section>
       </>}
     </div>

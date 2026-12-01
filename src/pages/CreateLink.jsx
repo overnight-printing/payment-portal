@@ -7,7 +7,7 @@ import StaffShell from '../components/StaffShell';
 
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { apiRequest, postJson, withDeadline } from '../lib/api';
-import { UUID, MAX_FILES, MAX_FILE_BYTES, MAX_ATTACHMENT_BYTES, moneyCents, decimalAmount, invoiceFields, batchIssue } from '../../shared/validation';
+import { UUID, MAX_FILES, MAX_FILE_BYTES, MAX_ATTACHMENT_BYTES, moneyCents, decimalAmount, invoiceFields, batchIssue, validCustomerEmail } from '../../shared/validation';
 
 let pdfPromise;
 function loadPdfJs() {
@@ -396,7 +396,9 @@ export default function CreateLink() {
       const name = form.elements.namedItem('customerName');
       name.required = shouldSendEmail;
       name.setCustomValidity(shouldSendEmail && !customerName.trim() ? 'Enter a name to send the email.' : '');
-      form.elements.namedItem('customerEmail').required = shouldSendEmail;
+      const email = form.elements.namedItem('customerEmail');
+      email.required = shouldSendEmail;
+      email.setCustomValidity(customerEmail.trim() && !validCustomerEmail(customerEmail.trim()) ? 'Enter the customer’s email, not a staff address.' : '');
       if (!form.reportValidity()) return;
     }
     const issue = batchIssue(uploadedInvoices);
@@ -631,7 +633,7 @@ export default function CreateLink() {
             id="customerEmail"
             type="email"
             value={customerEmail}
-            onChange={(e) => editField('customerEmail', e.target.value)}
+            onChange={(e) => { e.target.setCustomValidity(''); editField('customerEmail', e.target.value); }}
             disabled={locked}
             className={inputClass('customerEmail')}
             autoComplete="email"

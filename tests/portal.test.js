@@ -546,6 +546,36 @@ test('payment trust boundaries and durable recovery', async (t) => {
     } finally { f.restore(); }
   });
 
+  await t.test('staff addresses cannot become customer recipients through parsing, creation or explicit sends', async () => {
+    for (const address of ['contact@overnightprintingseattle.com', 'ACCOUNTING@OVERNIGHTPRINTINGSEATTLE.COM']) {
+      const customer_email = `  ${address}  `;
+      const parsed = parseInvoiceText(`No: 123\nShip To:\nBuyer\nExample Company\nEmail: ${address}\nQuantity\nAMOUNT DUE $10.00`);
+      assert.equal(parsed.customer_email, '');
+      assert(parsed.warnings.includes('Enter a valid customer email.'));
+      assert.equal(parsed.amount, '10.00');
+      assert.equal(invoiceFields({ order_number: '123', amount: '10.00', customer_name: 'Buyer', customer_email }).customer_email, '');
+      const f = fixture();
+      try {
+        const cookie = await login();
+        const before = { ...f.record() };
+        for (const send_email of [false, true]) {
+          const response = await handleApi(context(req('/create-link', { request_id: crypto.randomUUID(), order_number: 'GUARD', amount: '10.00', customer_name: 'Buyer', customer_email, send_email }, cookie)));
+          assert.equal(response.status, 400);
+        }
+        const response = await handleApi(context(req('/send-link-email', { payment_link_id: id, request_id: crypto.randomUUID(), customer_name: 'Buyer', customer_email }, cookie)));
+        assert.equal(response.status, 400);
+        assert.deepEqual(f.record(), before);
+        assert.equal(f.counts.create, 0); assert.equal(f.counts.email, 0); assert.equal(f.emails.size, 0);
+      } finally { f.restore(); }
+      const paid = fixture({ record: { status: 'paid', customer_email: address } });
+      try {
+        const cookie = await login();
+        assert.equal((await handleApi(context(req('/send-receipt-email', { payment_link_id: id, request_id: crypto.randomUUID() }, cookie)))).status, 409);
+        assert.equal(paid.counts.email, 0); assert.equal(paid.emails.size, 0);
+      } finally { paid.restore(); }
+    }
+  });
+
   await t.test('copy-only invoices accept a later recipient, replay once and retain earlier recipient history', async () => {
     const f = fixture();
     try {

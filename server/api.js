@@ -1,5 +1,5 @@
 import { paymentPath } from '../shared/payment-link.js';
-import { CARD_TOKEN, UUID, moneyCents, decimalAmount, gatewayCents, safeText, validEmail, validExpiry, validCardholderName, escapeHtml, MAX_FILES, MAX_FILE_BYTES, MAX_ATTACHMENT_BYTES, dashboardQuery, validDashboard, validStaffDetail, validStaffLink } from '../shared/validation.js';
+import { CARD_TOKEN, UUID, moneyCents, decimalAmount, gatewayCents, safeText, validEmail, validCustomerEmail, validExpiry, validCardholderName, escapeHtml, MAX_FILES, MAX_FILE_BYTES, MAX_ATTACHMENT_BYTES, dashboardQuery, validDashboard, validStaffDetail, validStaffLink } from '../shared/validation.js';
 import { analyzeInvoice } from './invoice.js';
 import { staffReceiptBody, customerReceiptBody } from './staff-receipt.js';
 import { verifyWebhook, deliveryStates } from './email-events.js';
@@ -372,7 +372,7 @@ async function createLink(context) {
   const name = safeText(body.customer_name ?? '');
   const email = safeText(body.customer_email ?? '', 254);
   const company = safeText(body.company_name || '');
-  if (!UUID.test(body.request_id || '') || !order || !/^[A-Za-z0-9][A-Za-z0-9 ,./_-]{0,199}$/.test(order) || !amount || name === null || company === null || email === null || email !== '' && !validEmail(email) || typeof body.send_email !== 'boolean' || body.send_email && (!name || !validEmail(email))) throw problem('invalid_link_details', 400);
+  if (!UUID.test(body.request_id || '') || !order || !/^[A-Za-z0-9][A-Za-z0-9 ,./_-]{0,199}$/.test(order) || !amount || name === null || company === null || email === null || email !== '' && !validCustomerEmail(email) || typeof body.send_email !== 'boolean' || body.send_email && (!name || !validCustomerEmail(email))) throw problem('invalid_link_details', 400);
   const files = attachments(body);
   const customer = company ? name ? `${name} (${company})` : company : name;
   const canonical = { order_number: order, amount: decimalAmount(amount), customer_name: customer, customer_email: email, send_email: body.send_email, attachments: files };
@@ -428,11 +428,11 @@ async function sendLinkEmail(context, kind = 'payment_link') {
   let contacts = null;
   if (Object.hasOwn(body, 'customer_name') || Object.hasOwn(body, 'customer_email')) {
     const name = safeText(body.customer_name, 400), email = safeText(body.customer_email, 254);
-    if (!name || !validEmail(email)) throw problem('invalid_recipient', 400);
+    if (!name || !validCustomerEmail(email)) throw problem('invalid_recipient', 400);
     contacts = { customer_name: name, customer_email: email };
   }
   const record = await staffRecord(context.env, body.payment_link_id);
-  if (!contacts && (!validEmail(record.customer_email) || kind === 'payment_link' && !safeText(record.customer_name, 400))) throw problem('action_unavailable', 409);
+  if (!contacts && (!validCustomerEmail(record.customer_email) || kind === 'payment_link' && !safeText(record.customer_name, 400))) throw problem('action_unavailable', 409);
   return json(await emailLink(context, body.payment_link_id, body.request_id, [], kind, contacts));
 }
 

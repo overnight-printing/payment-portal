@@ -2,7 +2,7 @@ import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { moneyCents, decimalAmount, validCardholderName, validEmail, safeText, dashboardQuery, UUID } from '../shared/validation.js';
+import { moneyCents, decimalAmount, validCardholderName, validCustomerEmail, safeText, dashboardQuery, UUID } from '../shared/validation.js';
 import { parseInvoiceText } from '../server/invoice.js';
 import { invoiceCsv } from '../server/csv.js';
 
@@ -85,7 +85,7 @@ const server = http.createServer(async (request, response) => {
       if(existing)return existing.payment_link_id===data.payment_link_id&&existing.kind===kind&&(!Object.hasOwn(data,'customer_email')||existing.recipients?.[0]===data.customer_email.trim())?json({id:record.id,email_status:existing.state,email_sent:existing.state==='accepted'}):json({},409);
       if(!record||shape(record).payment_status!==(kind==='customer_receipt'?'paid':'unpaid'))return json({},409);
       const hasContacts=Object.hasOwn(data,'customer_name')||Object.hasOwn(data,'customer_email');
-      if(hasContacts&&(kind!=='payment_link'||!safeText(data.customer_name,400)||!validEmail(safeText(data.customer_email,254))))return json({},400);
+      if(hasContacts&&(kind!=='payment_link'||!safeText(data.customer_name,400)||!validCustomerEmail(safeText(data.customer_email,254))))return json({},400);
       const statusKey=kind==='customer_receipt'?'receipt_status':'email_status';
       if(record[statusKey]==='pending')return json({id:record.id,email_status:'pending',email_sent:false});
       if(hasContacts){record.customer_name=data.customer_name.trim();record.customer_email=data.customer_email.trim();}
@@ -151,7 +151,7 @@ const server = http.createServer(async (request, response) => {
     if (url.pathname === '/create-link') {
       if (request.method === 'GET') { const saved = creations.get(url.searchParams.get('request_id')); return saved ? json(saved) : json({}, 404); }
       const data = await body(request);
-      if (!moneyCents(data.amount) || safeText(data.customer_name ?? '') === null || data.customer_email && !validEmail(data.customer_email) || data.send_email && (!data.customer_name?.trim() || !validEmail(data.customer_email))) return json({ code: 'invalid_link_details' }, 400);
+      if (!moneyCents(data.amount) || safeText(data.customer_name ?? '') === null || data.customer_email && !validCustomerEmail(data.customer_email) || data.send_email && (!data.customer_name?.trim() || !validCustomerEmail(data.customer_email))) return json({ code: 'invalid_link_details' }, 400);
       const saved = creations.get(data.request_id);
       if (saved) return json(saved);
       const id = randomUUID();
